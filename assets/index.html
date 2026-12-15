@@ -1,0 +1,1000 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<title>Countdown</title>
+<style>
+:root{
+  --bg:#0f1115; --surface:#181b22; --surface2:#20242d; --line:#2a2f3a;
+  --text:#eef0f4; --muted:#9097a6; --faint:#5d6473; --accent:#7c9cff; --danger:#ff6b6b;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;height:100%}
+body{overscroll-behavior:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,select,textarea{font:inherit;color:var(--text)}
+.num{font-variant-numeric:tabular-nums}
+.screen{display:none;min-height:100%;padding:16px 16px 150px}
+.screen.active{display:block}
+header.bar{display:flex;align-items:center;gap:8px;padding:8px 0 18px}
+header.bar h1{font-size:26px;font-weight:700;margin:0;flex:1;letter-spacing:-.01em}
+.iconbtn{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:var(--surface);flex:none}
+.iconbtn svg{width:22px;height:22px}
+.sub{color:var(--muted);font-size:13px}
+
+/* list */
+.card{position:relative;background:var(--surface);border-radius:18px;padding:16px 16px 14px 20px;margin-bottom:12px;overflow:hidden;text-align:left;width:100%;display:block}
+.card::before{content:"";position:absolute;left:0;top:0;bottom:0;width:5px;background:var(--c)}
+.card .top{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.card .name{font-size:17px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.card .when{color:var(--muted);font-size:12.5px;margin-top:3px}
+.card .left{font-size:22px;font-weight:600;margin-top:10px;letter-spacing:-.01em}
+.card.ended .left{color:var(--muted);font-size:16px}
+.bell{width:15px;height:15px;color:var(--muted);flex:none}
+.pbar{height:6px;background:var(--surface2);border-radius:6px;margin-top:10px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--c);border-radius:6px;width:0}
+.section-label{color:var(--faint);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:22px 0 10px}
+.empty{text-align:center;padding:70px 20px;color:var(--muted)}
+.empty .big{font-size:48px;margin-bottom:10px}
+.fab{position:fixed;right:20px;bottom:calc(88px + env(safe-area-inset-bottom));width:62px;height:62px;border-radius:20px;background:var(--accent);color:#0b0d12;display:grid;place-items:center;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.fab svg{width:28px;height:28px}
+
+/* detail */
+.d-name{font-size:24px;font-weight:700;margin:4px 0 4px;word-break:break-word}
+.d-when{color:var(--muted);font-size:14px}
+.units{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:22px 0 10px}
+.unit{background:var(--surface);border-radius:16px;padding:14px 6px 12px;text-align:center}
+.unit b{display:block;font-size:34px;font-weight:700;letter-spacing:-.02em;line-height:1.1}
+.unit span{color:var(--muted);font-size:12px;text-transform:uppercase;letter-spacing:.06em}
+.unit.hero b{color:var(--c)}
+.seg{display:flex;background:var(--surface);border-radius:12px;padding:4px;gap:3px;margin-top:8px}
+.seg button{flex:1;padding:9px 2px;border-radius:9px;font-size:13px;color:var(--muted);white-space:nowrap}
+.seg button.on{background:var(--surface2);color:var(--c);font-weight:700}
+.panel{background:var(--surface);border-radius:16px;padding:16px;margin-top:14px}
+.panel h3{margin:0 0 12px;font-size:13px;color:var(--muted);font-weight:600;text-transform:uppercase;letter-spacing:.06em}
+.prow{display:flex;justify-content:space-between;font-size:13px;color:var(--muted);margin-top:8px}
+.pct{font-size:26px;font-weight:700}
+.totals{display:flex;flex-direction:column;gap:2px;font-size:15px}
+.trow{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:9px 10px;margin:0 -10px;border-radius:10px;width:calc(100% + 20px);text-align:left}
+.trow span{color:var(--muted)}
+.trow b{font-weight:600}
+.trow.on{background:var(--surface2)}
+.trow.on span,.trow.on b{color:var(--c)}
+.trow.static{cursor:default}
+.fmt-label{color:var(--faint);font-size:12px;text-transform:uppercase;letter-spacing:.08em;margin:20px 0 0}
+.units .unit.span{grid-column:1/-1}
+.units .unit.span b{white-space:nowrap}
+.decimal{text-align:center;color:var(--muted);font-size:13.5px;min-height:18px;margin:-2px 0 4px}
+.linkbtn{color:var(--c);font-size:13px;font-weight:600;padding:2px 0}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+.btn{padding:14px;border-radius:14px;background:var(--surface);font-weight:600;text-align:center}
+.btn.primary{background:var(--accent);color:#0b0d12}
+.btn.danger{color:var(--danger)}
+.switchrow{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:6px 0}
+.switchrow .l{font-size:15px}
+.switchrow .l small{display:block;color:var(--muted);font-size:12.5px;margin-top:2px}
+.sw{position:relative;width:50px;height:30px;flex:none}
+.sw input{opacity:0;width:0;height:0;position:absolute}
+.sw span{position:absolute;inset:0;background:var(--surface2);border-radius:30px;transition:.2s;border:1px solid var(--line)}
+.sw span::after{content:"";position:absolute;width:22px;height:22px;left:3px;top:3px;border-radius:50%;background:#c9ced8;transition:.2s}
+.sw input:checked+span{background:var(--accent);border-color:var(--accent)}
+.sw input:checked+span::after{transform:translateX(20px);background:#0b0d12}
+
+/* form */
+.field{margin-bottom:16px}
+.field label{display:block;font-size:13px;color:var(--muted);margin-bottom:7px}
+.inp{width:100%;padding:14px;border-radius:14px;border:1px solid var(--line);background:var(--surface);font-size:16px;outline:none;color-scheme:dark}
+.inp:focus{border-color:var(--accent)}
+.two{display:grid;grid-template-columns:1.2fr 1fr;gap:10px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{padding:8px 12px;border-radius:20px;background:var(--surface);border:1px solid var(--line);font-size:13.5px}
+.swatches{display:flex;gap:12px;flex-wrap:wrap}
+.swatch{width:38px;height:38px;border-radius:50%;background:var(--c);border:3px solid transparent;outline:2px solid transparent}
+.swatch.on{border-color:var(--bg);outline-color:var(--c)}
+.preview{background:var(--surface);border-radius:14px;padding:12px 14px;color:var(--muted);font-size:13.5px;margin-bottom:16px}
+.preview b{color:var(--text)}
+.d-sleep{display:flex;align-items:center;gap:8px;margin-top:10px;padding:8px 12px;border-radius:10px;background:var(--surface);color:var(--muted);font-size:13px}
+.d-sleep svg{width:15px;height:15px;color:#b58cff;flex:none}
+.d-sleep.zz{color:#cdbbff;background:color-mix(in srgb,#b58cff 16%,var(--surface))}
+.card .moon{width:14px;height:14px;color:#b58cff;flex:none}
+.card .icons{display:flex;gap:6px;align-items:center}
+[hidden]{display:none!important}
+.ios-only{display:none}
+html.ios .ios-only{display:block}
+html.ios #f-endgrid{grid-template-columns:minmax(0,1fr) 88px}
+html.ios #f-date{grid-column:1/-1}
+#f-endgrid>*,.two>*{min-width:0}
+.err{color:var(--danger);font-size:13.5px;min-height:18px;margin-bottom:8px}
+
+/* alarm overlay */
+.overlay{position:fixed;inset:0;background:rgba(8,9,12,.92);display:none;align-items:center;justify-content:center;z-index:10;padding:24px}
+.overlay.show{display:flex}
+.alarmbox{text-align:center;max-width:360px;width:100%}
+.alarmbox .ring{width:120px;height:120px;border-radius:50%;margin:0 auto 22px;display:grid;place-items:center;background:var(--c);color:#0b0d12;animation:pulse 1s infinite}
+.alarmbox .ring svg{width:56px;height:56px}
+.alarmbox h2{font-size:28px;margin:0 0 6px}
+.alarmbox p{color:var(--muted);margin:0 0 26px}
+@keyframes pulse{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--c) 60%,transparent)}100%{box-shadow:0 0 0 30px transparent}}
+.toast{position:fixed;left:50%;bottom:calc(160px + env(safe-area-inset-bottom));transform:translateX(-50%);background:var(--surface2);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;transition:.25s;pointer-events:none;z-index:20}
+.toast.show{opacity:1}
+</style>
+<link rel="stylesheet" href="tools.css">
+<link rel="stylesheet" href="todo.css">
+</head>
+<body>
+
+<!-- LIST -->
+<section class="screen active" id="s-list">
+  <header class="bar">
+    <h1>Countdowns</h1>
+  </header>
+  <div id="list"></div>
+  <button class="fab" id="fab" aria-label="New countdown">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+  </button>
+</section>
+
+<!-- DETAIL -->
+<section class="screen" id="s-detail">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1></h1>
+    <button class="iconbtn" id="d-edit" aria-label="Edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+  </header>
+  <div class="d-name" id="d-name"></div>
+  <div class="d-when" id="d-when"></div>
+  <div class="d-sleep" id="d-sleep" hidden></div>
+  <div class="fmt-label">Show time as</div>
+  <div class="seg" id="d-mode">
+    <button data-mode="cal">Y·M·D</button>
+    <button data-mode="w">Weeks</button>
+    <button data-mode="d">Days</button>
+    <button data-mode="h">Hours</button>
+    <button data-mode="m">Mins</button>
+    <button data-mode="s">Secs</button>
+  </div>
+  <div class="units" id="d-units"></div>
+  <div class="decimal num" id="d-decimal"></div>
+  <div class="panel">
+    <h3>Progress</h3>
+    <div class="pct num" id="d-pct">0%</div>
+    <div class="pbar" style="height:10px"><i id="d-pbar"></i></div>
+    <div class="prow"><span id="d-from"></span><span id="d-to"></span></div>
+    <div class="prow"><span id="d-elapsed"></span><button class="linkbtn" id="d-chstart">Change start</button></div>
+  </div>
+  <div class="panel">
+    <h3 id="d-tot-h">Time remaining in total</h3>
+    <div class="totals num" id="d-totals"></div>
+    <div class="sub" style="margin-top:10px">Tap a row to show the countdown in that unit.</div>
+  </div>
+  <div class="panel">
+    <div class="switchrow"><div class="l">Alert at zero<small id="d-alert-sub">Notification + sound, even if the app is closed</small></div>
+      <label class="sw"><input type="checkbox" id="d-alert"><span></span></label></div>
+    <div class="switchrow"><div class="l">Count awake time only<small id="d-awake-sub"></small></div>
+      <label class="sw"><input type="checkbox" id="d-awake"><span></span></label></div>
+    <div class="switchrow"><div class="l">Keep screen on<small>While this countdown is open</small></div>
+      <label class="sw"><input type="checkbox" id="d-screen"><span></span></label></div>
+  </div>
+  <div class="actions">
+    <button class="btn" id="d-dup">Duplicate</button>
+    <button class="btn danger" id="d-del">Delete</button>
+  </div>
+</section>
+
+<!-- FORM -->
+<section class="screen" id="s-form">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M18 6L6 18M6 6l12 12"/></svg></button>
+    <h1 id="f-title">New countdown</h1>
+  </header>
+  <div class="field"><label for="f-name">Name</label>
+    <input class="inp" id="f-name" maxlength="60" placeholder="e.g. Big day, Exam, Trip"></div>
+  <div class="field"><label>End date &amp; time</label>
+    <div class="two" id="f-endgrid">
+      <input class="inp num" type="date" id="f-date" min="1970-01-01" max="9999-12-31">
+      <input class="inp num" type="time" id="f-time" step="1">
+      <input class="inp num ios-only" type="number" id="f-sec" min="0" max="59" inputmode="numeric" placeholder="sec" aria-label="Seconds">
+    </div>
+  </div>
+  <div class="field"><label>Quick set end</label>
+    <div class="chips" id="f-quick">
+      <button class="chip" data-q="10m">+10 min</button>
+      <button class="chip" data-q="1h">+1 hour</button>
+      <button class="chip" data-q="1d">+1 day</button>
+      <button class="chip" data-q="1w">+1 week</button>
+      <button class="chip" data-q="1M">+1 month</button>
+      <button class="chip" data-q="1y">+1 year</button>
+      <button class="chip" data-q="ny">New Year</button>
+    </div>
+  </div>
+  <div class="field"><label>Start date &amp; time <span style="color:var(--faint)">· progress % is measured from here</span></label>
+    <div class="two">
+      <input class="inp num" type="date" id="f-sdate" min="1970-01-01" max="9999-12-31">
+      <input class="inp num" type="time" id="f-stime" step="1">
+    </div>
+    <div class="chips" id="f-squick" style="margin-top:8px">
+      <button class="chip" data-s="now">Now</button>
+      <button class="chip" data-s="today">Today 12:00 AM</button>
+      <button class="chip" data-s="month">1st of this month</button>
+      <button class="chip" data-s="year">1 Jan this year</button>
+    </div>
+  </div>
+  <div class="panel" style="margin:0 0 16px">
+    <div class="switchrow"><div class="l">Count awake time only<small id="f-awake-sub"></small></div>
+      <label class="sw"><input type="checkbox" id="f-awake"><span></span></label></div>
+  </div>
+  <div class="preview" id="f-preview"></div>
+  <div class="field"><label>Color</label><div class="swatches" id="f-colors"></div></div>
+  <div class="panel" style="margin:0 0 16px">
+    <div class="switchrow"><div class="l">Alert at zero<small>Notification with sound &amp; vibration</small></div>
+      <label class="sw"><input type="checkbox" id="f-alert" checked><span></span></label></div>
+    <div class="field" style="margin:12px 0 2px"><label for="f-early">Also remind me before</label>
+      <select class="inp" id="f-early">
+        <option value="0">No early reminder</option>
+        <option value="600000">10 minutes before</option>
+        <option value="3600000">1 hour before</option>
+        <option value="86400000">1 day before</option>
+        <option value="604800000">1 week before</option>
+      </select></div>
+  </div>
+  <div class="err" id="f-err"></div>
+  <button class="btn primary" style="width:100%" id="f-save">Save countdown</button>
+</section>
+
+
+<!-- FOCUS (Pomodoro) -->
+<section class="screen" id="s-focus">
+  <header class="bar"><h1>Focus</h1>
+    <button class="iconbtn" id="fo-setbtn" aria-label="Focus settings"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></button>
+  </header>
+  <div class="seg phase-seg" id="fo-phases">
+    <button data-p="focus">Focus</button><button data-p="short">Short break</button><button data-p="long">Long break</button>
+  </div>
+  <div class="dial" id="fo-dial">
+    <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="88"/><circle class="arc" id="fo-arc" cx="100" cy="100" r="88"/></svg>
+    <div class="dial-in"><div class="dial-time num" id="fo-time">25:00</div><div class="dial-sub" id="fo-sub">Ready to focus</div></div>
+  </div>
+  <div class="dots" id="fo-dots"></div>
+  <input class="inp task" id="fo-task" maxlength="80" placeholder="What are you working on?">
+  <div class="ctrls">
+    <button class="cbtn" id="fo-reset" aria-label="Reset"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 109-9 9.7 9.7 0 00-6.7 2.8L3 8"/><path d="M3 3v5h5"/></svg></button>
+    <button class="cbtn main" id="fo-main">Start</button>
+    <button class="cbtn" id="fo-skip" aria-label="Skip"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4l10 8-10 8z"/><path d="M19 5v14"/></svg></button>
+  </div>
+  <div class="panel">
+    <h3>Today</h3>
+    <div class="stat3">
+      <div><b class="num" id="fo-today-n">0</b><span>sessions</span></div>
+      <div><b class="num" id="fo-today-m">0m</b><span>focused</span></div>
+      <div><b class="num" id="fo-streak">0</b><span>day streak</span></div>
+    </div>
+    <div class="goal"><div class="prow" style="margin:0 0 6px"><span id="fo-goal-t">Daily goal</span><span id="fo-goal-p" class="num"></span></div>
+      <div class="pbar" style="height:8px"><i id="fo-goal-bar" style="background:var(--accent)"></i></div></div>
+  </div>
+  <div class="panel">
+    <h3>Focus minutes · last 7 days</h3>
+    <div class="chart" id="fo-chart"></div>
+    <div class="sub" id="fo-chart-note" style="margin-top:10px"></div>
+  </div>
+  <div class="panel" id="fo-log-panel">
+    <h3>Today's sessions</h3>
+    <div id="fo-log"></div>
+  </div>
+</section>
+
+<!-- FOCUS SETTINGS -->
+<section class="screen" id="s-focusset">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1>Focus settings</h1>
+  </header>
+  <div class="panel" style="margin-top:0">
+    <h3>Durations (minutes)</h3>
+    <div class="steppers" id="fs-steppers"></div>
+  </div>
+  <div class="panel">
+    <div class="switchrow"><div class="l">Auto-start breaks<small>Break begins as soon as focus ends</small></div><label class="sw"><input type="checkbox" id="fs-autobreak"><span></span></label></div>
+    <div class="switchrow"><div class="l">Auto-start focus<small>Next focus begins when a break ends</small></div><label class="sw"><input type="checkbox" id="fs-autofocus"><span></span></label></div>
+    <div class="switchrow"><div class="l">Keep screen on<small>While a session is running on screen</small></div><label class="sw"><input type="checkbox" id="fs-screen"><span></span></label></div>
+  </div>
+  <div class="panel">
+    <h3>Presets</h3>
+    <div class="chips" id="fs-presets">
+      <button class="chip" data-v="25,5,15,4">Classic 25 / 5</button>
+      <button class="chip" data-v="50,10,20,3">Deep 50 / 10</button>
+      <button class="chip" data-v="52,17,30,3">52 / 17</button>
+      <button class="chip" data-v="90,20,30,2">Ultradian 90 / 20</button>
+      <button class="chip" data-v="15,3,10,4">Sprint 15 / 3</button>
+    </div>
+  </div>
+  <button class="btn danger" style="width:100%;margin-top:16px" id="fs-clear">Clear focus history</button>
+</section>
+
+<!-- TASKS: home -->
+<section class="screen" id="s-tasks">
+  <header class="bar"><h1>Tasks</h1></header>
+  <div class="tk-search"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg>
+    <input id="tk-q" placeholder="Search tasks" autocomplete="off"><button id="tk-qx" aria-label="Clear search" style="display:none">×</button></div>
+  <div id="tk-home">
+    <div class="tk-group" id="tk-smart"></div>
+    <div class="tk-group" id="tk-lists"></div>
+    <button class="tk-new" id="tk-newlist"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>New list</button>
+  </div>
+  <div id="tk-results" style="display:none"></div>
+</section>
+
+<!-- TASKS: one list -->
+<section class="screen" id="s-tlist">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 id="tl-title" class="tl-title"></h1>
+    <button class="iconbtn" id="tl-sortbtn" aria-label="Sort"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16M3 16l4 4 4-4M17 20V4M13 8l4-4 4 4"/></svg></button>
+    <button class="iconbtn" id="tl-edit" aria-label="Edit list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg></button>
+  </header>
+  <div class="tl-sub" id="tl-sub"></div>
+  <div class="chips tl-sorts" id="tl-sorts" style="display:none">
+    <button class="chip" data-s="created">Creation date</button><button class="chip" data-s="imp">Importance</button>
+    <button class="chip" data-s="due">Due date</button><button class="chip" data-s="alpha">Alphabetically</button>
+  </div>
+  <div id="tl-body"></div>
+  <div class="addbar" id="ta-bar">
+    <div class="chips ta-opts" id="ta-opts">
+      <button class="chip" data-d="0">Today</button><button class="chip" data-d="1">Tomorrow</button><button class="chip" data-d="7">Next week</button>
+      <button class="chip" data-imp="1">★ Important</button>
+    </div>
+    <div class="ta-row">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+      <input id="ta-input" placeholder="Add a task" maxlength="200" autocomplete="off" enterkeyhint="done">
+      <button id="ta-add">Add</button>
+    </div>
+  </div>
+</section>
+
+<!-- TASKS: task detail -->
+<section class="screen" id="s-task">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1 id="td-list" class="td-listname"></h1>
+    <button class="iconbtn" id="td-del" aria-label="Delete task"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></svg></button>
+  </header>
+  <div class="td-head">
+    <button class="chk big" id="td-chk" aria-label="Complete"></button>
+    <textarea id="td-title" rows="1" maxlength="200"></textarea>
+    <button class="star" id="td-star" aria-label="Important"></button>
+  </div>
+  <div id="td-steps"></div>
+  <div class="td-addstep"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    <input id="td-step" placeholder="Add step" maxlength="200" enterkeyhint="done"></div>
+
+  <div class="panel td-box">
+    <div class="switchrow"><div class="l"><span class="td-ic" id="td-sun"></span>Add to My Day<small id="td-myday-sub">Plan it for today</small></div><label class="sw"><input type="checkbox" id="td-myday"><span></span></label></div>
+  </div>
+  <div class="panel td-box">
+    <div class="td-lbl"><span class="td-ic" id="td-bell"></span>Remind me <button class="linkbtn" id="td-remx">Clear</button></div>
+    <div class="two"><input class="inp num" type="date" id="td-rdate"><input class="inp num" type="time" id="td-rtime"></div>
+    <div class="chips" id="td-rquick" style="margin-top:8px">
+      <button class="chip" data-r="later">Later today</button><button class="chip" data-r="tom">Tomorrow 9 AM</button><button class="chip" data-r="week">Next week</button>
+    </div>
+    <div class="td-sep"></div>
+    <div class="td-lbl"><span class="td-ic" id="td-cal"></span>Due date <button class="linkbtn" id="td-duex">Clear</button></div>
+    <input class="inp num" type="date" id="td-due">
+    <div class="chips" id="td-dquick" style="margin-top:8px">
+      <button class="chip" data-d="0">Today</button><button class="chip" data-d="1">Tomorrow</button><button class="chip" data-d="7">Next week</button>
+    </div>
+    <div class="td-sep"></div>
+    <div class="td-lbl"><span class="td-ic" id="td-rep"></span>Repeat</div>
+    <select class="inp" id="td-repeat">
+      <option value="">Never</option><option value="daily">Daily</option><option value="weekdays">Weekdays (Mon–Fri)</option>
+      <option value="weekly">Weekly</option><option value="monthly">Monthly</option><option value="yearly">Yearly</option>
+    </select>
+  </div>
+  <div class="panel td-box">
+    <div class="td-lbl">List</div>
+    <select class="inp" id="td-listsel"></select>
+  </div>
+  <textarea class="inp td-note" id="td-note" placeholder="Add note" rows="3"></textarea>
+  <button class="btn" style="width:100%;margin-top:12px" id="td-focus">Focus on this task</button>
+  <div class="sub td-created" id="td-created"></div>
+</section>
+
+<!-- TASKS: new / edit list -->
+<section class="screen" id="s-listedit">
+  <header class="bar"><button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button><h1 id="le-title">New list</h1></header>
+  <div class="field"><label for="le-name">List name</label><input class="inp" id="le-name" maxlength="40" placeholder="e.g. Groceries, Work, Study"></div>
+  <div class="field"><label>Color</label><div class="swatches" id="le-colors"></div></div>
+  <div class="err" id="le-err"></div>
+  <button class="btn primary" style="width:100%" id="le-save">Create list</button>
+  <button class="btn danger" style="width:100%;margin-top:12px" id="le-del">Delete list</button>
+</section>
+
+<!-- PROGRESS -->
+<section class="screen" id="s-progress">
+  <header class="bar"><h1>Progress</h1>
+    <button class="iconbtn" id="pg-custom" aria-label="Show or hide cards"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8S1 12 1 12z"/><circle cx="12" cy="12" r="3"/></svg></button>
+  </header>
+
+  <div class="panel sleep" id="pg-sleep" style="margin-top:0">
+    <div class="sl-top">
+      <span class="sl-ic" id="sl-ic"></span>
+      <div class="sl-label" id="sl-label">Bedtime in</div>
+      <button class="linkbtn" id="sl-edit">Edit</button>
+    </div>
+    <div class="sl-big num" id="sl-big">--:--:--</div>
+    <div class="sub" id="sl-sub"></div>
+    <div class="pbar" style="height:10px;margin-top:14px"><i id="sl-bar"></i></div>
+    <div class="prow"><span id="sl-pl" class="num"></span><span id="sl-pr" class="num"></span></div>
+    <div class="sl-tip" id="sl-tip"></div>
+    <div id="sl-form" class="sl-form" style="display:none">
+      <div class="two">
+        <div class="field" style="margin:0"><label for="sl-bed">Bedtime</label><input class="inp num" type="time" id="sl-bed"></div>
+        <div class="field" style="margin:0"><label for="sl-wake">Wake up</label><input class="inp num" type="time" id="sl-wake"></div>
+      </div>
+      <div class="switchrow" style="margin-top:12px"><div class="l">Bedtime reminder<small>Notification when it's time to sleep</small></div><label class="sw"><input type="checkbox" id="sl-remind"><span></span></label></div>
+      <div class="field" style="margin:6px 0 4px"><label for="sl-wind">Wind-down reminder</label>
+        <select class="inp" id="sl-wind">
+          <option value="0">None</option><option value="15">15 min before bedtime</option><option value="30">30 min before bedtime</option>
+          <option value="45">45 min before bedtime</option><option value="60">1 hour before bedtime</option>
+        </select></div>
+      <div class="switchrow"><div class="l">Wake-up alarm<small>Keeps ringing until you open the notification</small></div><label class="sw"><input type="checkbox" id="sl-alarm"><span></span></label></div>
+      <button class="btn primary" style="width:100%;margin-top:12px" id="sl-done">Done</button>
+    </div>
+  </div>
+
+  <div id="pg-list"></div>
+  <div class="panel" id="pg-work">
+    <h3>Workday hours</h3>
+    <div class="two">
+      <div class="field" style="margin:0"><label for="pg-ws">Start</label><input class="inp num" type="time" id="pg-ws"></div>
+      <div class="field" style="margin:0"><label for="pg-we">End</label><input class="inp num" type="time" id="pg-we"></div>
+    </div>
+    <div class="sub" style="margin-top:10px">Weeks start on Monday. Workday counts Mon–Fri.</div>
+  </div>
+  <div class="panel" id="pg-lifep">
+    <h3>Life in time</h3>
+    <div class="field" style="margin:0 0 10px"><label for="pg-bday">Your birth date (optional)</label><input class="inp num" type="date" id="pg-bday"></div>
+    <div id="pg-life" class="kv num"></div>
+  </div>
+  <div class="empty" id="pg-empty" style="display:none">Every card is hidden.<br>Tap the eye icon above to choose what to show.</div>
+</section>
+
+<!-- PROGRESS: SHOW / HIDE -->
+<section class="screen" id="s-pgset">
+  <header class="bar">
+    <button class="iconbtn" data-back aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg></button>
+    <h1>Show on Progress</h1>
+  </header>
+  <div class="panel" style="margin-top:0" id="ps-list"></div>
+  <div class="actions">
+    <button class="btn" id="ps-all">Show all</button>
+    <button class="btn" id="ps-none">Hide all</button>
+  </div>
+</section>
+
+<nav class="tabbar" id="tabbar">
+  <button data-tab="list"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 2h12M6 22h12M7 2v4l5 6-5 6v4M17 2v4l-5 6 5 6v4"/></svg><span>Events</span></button>
+  <button data-tab="tasks"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg><span>Tasks</span></button>
+  <button data-tab="focus"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l2 2M9 2h6"/></svg><span>Focus</span></button>
+  <button data-tab="progress"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg><span>Progress</span></button>
+</nav>
+<div class="overlay" id="alarm">
+  <div class="alarmbox">
+    <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg></div>
+    <h2 id="alarm-title">Time's up!</h2>
+    <p id="alarm-name"></p>
+    <button class="btn primary" style="width:100%;margin-bottom:10px;display:none" id="alarm-act"></button>
+    <button class="btn" style="width:100%" id="alarm-ok">Dismiss</button>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script src="tools.js"></script>
+<script src="todo.js"></script>
+<script>
+(function(){
+"use strict";
+var A = window.Android || null;          // native bridge (absent in a normal browser)
+var COLORS = ["#7c9cff","#4fd1a5","#ffb84d","#ff7a90","#b58cff","#4cc3f5","#f5d547","#ff8a5c"];
+var $ = function(id){ return document.getElementById(id); };
+var state = { items: [], mode: "cal", x: {} };
+var renderers = {}, tickers = [], alarmBuilders = [];
+var TABS = ["list", "tasks", "focus", "progress"];
+var current = null, editing = null, formColor = COLORS[0];
+var nav = ["list"];
+var fired = {};                           // ids that already rang this session
+
+/* ---------- storage ---------- */
+function load(){
+  var raw = null;
+  try { raw = A ? A.loadData() : localStorage.getItem("countdowns"); } catch(e){}
+  try { var d = JSON.parse(raw || "{}"); state.x = d; state.items = d.items || []; state.mode = d.mode === "days" ? "d" : (d.mode || "cal"); } catch(e){ state.items = []; state.x = {}; }
+  var now = Date.now();
+  state.items.forEach(function(it){ if (it.target <= now) fired[it.id] = true; if (!it.fmt) it.fmt = state.mode; });
+}
+function save(){
+  var d = {}, k;
+  for (k in state.x) d[k] = state.x[k];
+  d.items = state.items; d.mode = state.mode;
+  d.alarms = [];
+  alarmBuilders.forEach(function(f){ d.alarms = d.alarms.concat(f() || []); });
+  var raw = JSON.stringify(d);
+  try { if (A) A.saveData(raw); else localStorage.setItem("countdowns", raw); } catch(e){}
+}
+
+/* ---------- time maths ---------- */
+function pad(n){ return (n < 10 ? "0" : "") + n; }
+function addMonths(d, n){
+  var y = d.getFullYear(), m = d.getMonth() + n, day = d.getDate();
+  var ny = y + Math.floor(m / 12), nm = ((m % 12) + 12) % 12;
+  var last = new Date(ny, nm + 1, 0).getDate();
+  var r = new Date(d.getTime());
+  r.setFullYear(ny, nm, Math.min(day, last));
+  return r;
+}
+// calendar difference between two timestamps (a <= b)
+function calDiff(a, b){
+  var A1 = new Date(a), B1 = new Date(b);
+  var months = (B1.getFullYear() - A1.getFullYear()) * 12 + (B1.getMonth() - A1.getMonth());
+  var anchor = addMonths(A1, months);
+  while (anchor.getTime() > b && months > 0){ months--; anchor = addMonths(A1, months); }
+  var rest = b - anchor.getTime();
+  var s = Math.floor(rest / 1000);
+  return { y: Math.floor(months / 12), mo: months % 12, d: Math.floor(s / 86400),
+           h: Math.floor(s % 86400 / 3600), mi: Math.floor(s % 3600 / 60), s: s % 60 };
+}
+function simpleDiff(ms){
+  var s = Math.floor(ms / 1000);
+  return { d: Math.floor(s / 86400), h: Math.floor(s % 86400 / 3600), mi: Math.floor(s % 3600 / 60), s: s % 60 };
+}
+function fmt(n){ return n.toLocaleString("en-IN"); }
+function compact(ms){
+  var now = Date.now();
+  var c = calDiff(now, now + ms), parts = [];
+  if (c.y) parts.push(c.y + "y");
+  if (c.y || c.mo) parts.push(c.mo + "mo");
+  if (c.y || c.mo || c.d) parts.push(c.d + "d");
+  return (parts.length ? parts.join(" ") + "  " : "") + pad(c.h) + ":" + pad(c.mi) + ":" + pad(c.s);
+}
+function ago(ms){
+  var s = Math.floor(ms / 1000);
+  if (s < 60) return s + " sec ago";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  if (s < 86400) return Math.floor(s / 3600) + " hr " + Math.floor(s % 3600 / 60) + " min ago";
+  var d = Math.floor(s / 86400);
+  return fmt(d) + (d === 1 ? " day" : " days") + " ago";
+}
+function longDate(t){
+  return new Date(t).toLocaleString("en-US", { weekday:"short", day:"numeric", month:"short", year:"numeric",
+    hour:"numeric", minute:"2-digit", second:"2-digit", hour12:true });
+}
+function shortDate(t){
+  return new Date(t).toLocaleDateString("en-US", { day:"numeric", month:"short", year:"numeric" });
+}
+/* ---- awake-time countdowns: skip the daily sleep window from Progress → Sleep schedule ---- */
+function sleepCfg(){ var s = (state.x && state.x.sleep) || {}; return { bed: s.bed || "23:00", wake: s.wake || "07:00" }; }
+function hmMs(h){ var p = h.split(":"); return (+p[0] * 60 + +p[1]) * 60000; }
+function sleepIv(){                         // sleep intervals within one day, in ms after midnight
+  var c = sleepCfg(), b = hmMs(c.bed), w = hmMs(c.wake);
+  if (b === w) return [];
+  return b < w ? [[b, w]] : [[0, w], [b, 864e5]];
+}
+var ANCHOR = new Date(2000, 0, 1).getTime();
+function midnightOf(t){ var d = new Date(t); d.setHours(0, 0, 0, 0); return d.getTime(); }
+function sleepBefore(t, iv, per){            // total sleep time from the anchor day up to t (O(1), any distance)
+  var m = midnightOf(t), n = Math.round((m - ANCHOR) / 864e5), x = t - m, s = 0;
+  iv.forEach(function(r){ s += Math.max(0, Math.min(x, r[1]) - r[0]); });
+  return n * per + s;
+}
+function awakeBetween(a, b){
+  if (b <= a) return 0;
+  var iv = sleepIv(); if (!iv.length) return b - a;
+  var per = iv.reduce(function(s, r){ return s + r[1] - r[0]; }, 0);
+  return Math.max(0, (b - a) - (sleepBefore(b, iv, per) - sleepBefore(a, iv, per)));
+}
+function asleepAt(t){ var iv = sleepIv(), x = t - midnightOf(t); return iv.some(function(r){ return x >= r[0] && x < r[1]; }); }
+// awake-only applies to the Hours / Mins / Secs views; Y·M·D, Weeks and Days always count real calendar time
+function usesAwake(it, f){ return !!it.awake && (f === "h" || f === "m" || f === "s"); }
+function leftMs(it, now, f){ return usesAwake(it, f) ? awakeBetween(now, it.target) : it.target - now; }
+function awakeHm(ms){ var m = Math.floor(ms / 60000); return fmt(Math.floor(m / 60)) + "h " + pad(m % 60) + "m"; }
+function sleepRange(){ var c = sleepCfg(); return clock12(c.bed) + " – " + clock12(c.wake); }
+function clock12(h){ var p = h.split(":"), d = new Date(2000, 0, 1, +p[0], +p[1]); return d.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }); }
+function hoursText(ms){ var h = Math.round(ms / 36e5); return fmt(h) + (h === 1 ? " hour" : " hours"); }
+var MOON = '<svg class="moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.8A9 9 0 1111.2 3a7 7 0 009.8 9.8z"/></svg>';
+
+function startOf(it){ return it.start != null ? it.start : it.created; }
+function fmtOf(it){ return it.fmt || state.mode || "cal"; }
+// short one-line text for the list, in the countdown's chosen unit
+function shortText(ms, f){
+  var s = Math.floor(ms / 1000), hms = pad(Math.floor(s % 86400 / 3600)) + ":" + pad(Math.floor(s % 3600 / 60)) + ":" + pad(s % 60);
+  switch (f){
+    case "w": return fmt(Math.floor(s / 604800)) + "w " + Math.floor(s % 604800 / 86400) + "d  " + hms;
+    case "d": return fmt(Math.floor(s / 86400)) + "d  " + hms;
+    case "h": return fmt(Math.floor(s / 3600)) + "h " + pad(Math.floor(s % 3600 / 60)) + "m " + pad(s % 60) + "s";
+    case "m": return fmt(Math.floor(s / 60)) + "m " + pad(s % 60) + "s";
+    case "s": return fmt(s) + " s";
+    default:  return compact(ms);
+  }
+}
+function progress(it, now){
+  var st = startOf(it);
+  if (it.awake){ var tot = awakeBetween(st, it.target); return tot <= 0 ? 1 : Math.max(0, Math.min(1, awakeBetween(st, now) / tot)); }
+  var span = it.target - st;
+  if (span <= 0) return 1;
+  return Math.max(0, Math.min(1, (now - st) / span));
+}
+function pctText(p, it){
+  var span = it.target - startOf(it), dec = span > 365*864e5 ? 6 : span > 30*864e5 ? 4 : 2;
+  return (p * 100).toFixed(dec) + "%";
+}
+function spanText(a, b){                   // "3y 2mo 5d" style calendar span from a to b
+  var ms = b - a, c = calDiff(a, b), p = [];
+  if (c.y) p.push(c.y + "y"); if (c.mo) p.push(c.mo + "mo"); if (c.d) p.push(c.d + "d");
+  if (!c.y && !c.mo){ if (c.h) p.push(c.h + "h"); if (!c.d && c.mi) p.push(c.mi + "m"); }
+  return p.length ? p.join(" ") : Math.floor(ms / 1000) + "s";
+}
+function esc(s){ return String(s).replace(/[&<>"']/g, function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+
+/* ---------- navigation ---------- */
+function show(name){
+  document.querySelectorAll(".screen").forEach(function(s){ s.classList.remove("active"); });
+  $("s-" + name).classList.add("active");
+  window.scrollTo(0, 0);
+  if (A && A.keepScreenOn) A.keepScreenOn(false);
+  var root = nav.length === 1;
+  $("tabbar").classList.toggle("hide", !root);
+  document.querySelectorAll("#tabbar button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-tab") === nav[0]); });
+}
+function setTab(name){ nav = [name]; show(name); render(); }
+document.querySelectorAll("#tabbar button").forEach(function(b){ b.onclick = function(){ setTab(b.getAttribute("data-tab")); }; });
+function go(name){ nav.push(name); show(name); render(); }
+function back(){
+  if ($("alarm").classList.contains("show")){ dismissAlarm(); return true; }
+  if (nav.length <= 1){ if (nav[0] !== "list"){ setTab("list"); return true; } return false; }
+  nav.pop(); show(nav[nav.length - 1]); render(); return true;
+}
+window.onBack = back;                      // called by the Android back button
+document.querySelectorAll("[data-back]").forEach(function(b){ b.onclick = back; });
+
+/* ---------- list ---------- */
+var bellSvg = '<svg class="bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 00-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 01-3.4 0"/></svg>';
+function buildList(){
+  var now = Date.now(), el = $("list");
+  if (!state.items.length){
+    el.innerHTML = '<div class="empty"><div class="big">⏳</div><div style="font-size:17px;color:var(--text);margin-bottom:6px">No countdowns yet</div>Tap + to count down to any date and time.</div>';
+    return;
+  }
+  var up = state.items.filter(function(i){ return i.target > now; }).sort(function(a,b){ return a.target - b.target; });
+  var done = state.items.filter(function(i){ return i.target <= now; }).sort(function(a,b){ return b.target - a.target; });
+  var html = "";
+  function card(it){
+    return '<button class="card' + (it.target <= now ? " ended" : "") + '" style="--c:' + it.color + '" data-id="' + it.id + '">' +
+      '<div class="top"><div class="name">' + esc(it.name) + '</div><div class="icons">' + (it.awake ? MOON : "") + (it.alert ? bellSvg : "") + '</div></div>' +
+      '<div class="when">' + longDate(it.target) + '</div>' +
+      '<div class="left num" data-left></div><div class="pbar"><i data-bar></i></div></button>';
+  }
+  if (up.length) html += up.map(card).join("");
+  if (done.length) html += '<div class="section-label">Ended</div>' + done.map(card).join("");
+  el.innerHTML = html;
+  el.querySelectorAll(".card").forEach(function(c){
+    c.onclick = function(){ current = c.getAttribute("data-id"); go("detail"); };
+  });
+  tickList();
+}
+function tickList(){
+  var now = Date.now();
+  $("list").querySelectorAll(".card").forEach(function(c){
+    var it = byId(c.getAttribute("data-id")); if (!it) return;
+    var left = it.target - now;
+    c.querySelector("[data-left]").textContent = left > 0 ? shortText(leftMs(it, now, fmtOf(it)), fmtOf(it)) + (usesAwake(it, fmtOf(it)) && asleepAt(now) ? "  ⏸" : "") : "Ended " + ago(-left);
+    c.querySelector("[data-bar]").style.width = (progress(it, now) * 100) + "%";
+  });
+}
+function byId(id){ for (var i = 0; i < state.items.length; i++) if (state.items[i].id === id) return state.items[i]; return null; }
+
+/* ---------- detail ---------- */
+function buildDetail(){
+  var it = byId(current); if (!it){ back(); return; }
+  var s = $("s-detail"); s.style.setProperty("--c", it.color);
+  $("d-name").textContent = it.name;
+  $("d-when").textContent = longDate(it.target);
+  $("d-alert").checked = !!it.alert;
+  $("d-awake").checked = !!it.awake;
+  $("d-awake-sub").textContent = "Hours, Mins and Secs skip your sleep (" + sleepRange() + ")";
+  $("d-alert-sub").textContent = it.alert && it.early ? "Plus an early reminder " + earlyLabel(it.early) : "Notification + sound, even if the app is closed";
+  $("d-pbar").style.background = it.color;
+  $("d-to").textContent = "End " + shortDate(it.target);
+  var f = fmtOf(it);
+  document.querySelectorAll("#d-mode button").forEach(function(b){ b.classList.toggle("on", b.getAttribute("data-mode") === f); });
+  tickDetail();
+}
+function setFmt(f){
+  var it = byId(current); if (!it) return;
+  it.fmt = f; state.mode = f; save(); buildDetail();
+}
+function earlyLabel(ms){ return {600000:"10 min before",3600000:"1 hour before",86400000:"1 day before",604800000:"1 week before"}[ms] || ""; }
+function unitsHtml(list, spanHero){
+  return list.map(function(u, i){
+    var st = "";
+    if (i === 0 && spanHero){                // shrink the big number so it always fits on one line
+      var avail = Math.min(window.innerWidth, 600) - 64;
+      st = ' style="font-size:' + Math.min(48, Math.floor(avail / (String(u[0]).length * 0.62))) + 'px"';
+    }
+    return '<div class="unit' + (i === 0 ? " hero" : "") + (i === 0 && spanHero ? " span" : "") + '"><b class="num"' + st + '>' + u[0] + '</b><span>' + u[1] + '</span></div>';
+  }).join("");
+}
+function unitsFor(f, ms, c){
+  var s = Math.floor(ms / 1000), H = pad(Math.floor(s % 86400 / 3600)), M = pad(Math.floor(s % 3600 / 60)), S = pad(s % 60);
+  switch (f){
+    case "w": return [[fmt(Math.floor(s / 604800)), "Weeks"], [Math.floor(s % 604800 / 86400), "Days"], [H, "Hours"], [M, "Minutes"], [S, "Seconds"]];
+    case "d": return [[fmt(Math.floor(s / 86400)), "Days"], [H, "Hours"], [M, "Minutes"], [S, "Seconds"]];
+    case "h": return [[fmt(Math.floor(s / 3600)), "Hours"], [M, "Minutes"], [S, "Seconds"]];
+    case "m": return [[fmt(Math.floor(s / 60)), "Minutes"], [S, "Seconds"]];
+    case "s": return [[fmt(s), "Seconds"]];
+    default:  return [[fmt(c.y), c.y === 1 ? "Year" : "Years"], [c.mo, "Months"], [c.d, "Days"], [pad(c.h), "Hours"], [pad(c.mi), "Minutes"], [pad(c.s), "Seconds"]];
+  }
+}
+var DIV = { w: [604800000, "weeks"], d: [86400000, "days"], h: [3600000, "hours"], m: [60000, "minutes"] };
+function tickDetail(){
+  var it = byId(current); if (!it) return;
+  var now = Date.now(), left = it.target - now, ended = left <= 0, f = fmtOf(it);
+  var ms = ended ? -left : leftMs(it, now, f);
+  var awMs = ended ? 0 : (it.awake ? awakeBetween(now, it.target) : left);
+  var c = ended ? calDiff(it.target, now) : calDiff(now, it.target);
+  var ds = $("d-sleep");
+  ds.hidden = !it.awake || ended;
+  if (it.awake && !ended){
+    var zz = usesAwake(it, f) && asleepAt(now);
+    ds.classList.toggle("zz", zz);
+    ds.innerHTML = MOON.replace('class="moon"', "") + "<span>" + (zz ? "Paused while you sleep · resumes at " + clock12(sleepCfg().wake)
+      : usesAwake(it, f) ? "Awake time only · skipping " + hoursText(left - awMs) + " of sleep (" + sleepRange() + ")"
+      : "Days, weeks and years count every hour. Hours, Mins and Secs show awake time: " + awakeHm(awMs)) + "</span>";
+  }
+  var units = unitsFor(f, ms, c), u = $("d-units");
+  if (f === "cal"){ u.style.gridTemplateColumns = "repeat(3,1fr)"; u.innerHTML = unitsHtml(units, false); }
+  else {
+    var rest = units.length - 1;
+    u.style.gridTemplateColumns = "repeat(" + Math.max(rest, 1) + ",1fr)";
+    u.innerHTML = unitsHtml(units, true);
+  }
+  $("d-decimal").textContent = DIV[f] ? "= " + (ms / DIV[f][0]).toLocaleString("en-IN", { minimumFractionDigits: 4, maximumFractionDigits: 4 }) + " " + DIV[f][1] + (ended ? " ago" : "") : "";
+
+  var st = startOf(it), p = progress(it, now);
+  $("d-pct").textContent = pctText(p, it);
+  $("d-pbar").style.width = (p * 100) + "%";
+  $("d-from").textContent = (now < st ? "Starts " : "Start ") + shortDate(st);
+  var dur = function(a, b){ return it.awake ? spanText(a, a + awakeBetween(a, b)) : spanText(a, b); };
+  $("d-elapsed").textContent = now < st ? "Not started yet · begins in " + spanText(now, st)
+    : ended ? "Complete · total span " + dur(st, it.target)
+    : dur(st, now) + (it.awake ? " awake" : "") + " done of " + dur(st, it.target);
+
+  $("d-tot-h").textContent = ended ? "Time since it ended" : "Time remaining in total";
+  var sec = Math.floor((ended ? -left : left) / 1000), asec = ended ? sec : Math.floor(awMs / 1000), aw = it.awake && !ended ? " (awake)" : "";
+  var rows = [["w", "Weeks", Math.floor(sec / 604800)], ["d", "Days", Math.floor(sec / 86400)], ["h", "Hours" + aw, Math.floor(asec / 3600)],
+              ["m", "Minutes" + aw, Math.floor(asec / 60)], ["s", "Seconds" + aw, asec]];
+  var html = '<button class="trow' + (f === "cal" ? " on" : "") + '" data-f="cal"><span>Years · Months · Days</span><b>' + c.y + "y " + c.mo + "mo " + c.d + "d</b></button>";
+  html += rows.map(function(r){ return '<button class="trow' + (f === r[0] ? " on" : "") + '" data-f="' + r[0] + '"><span>' + r[1] + "</span><b>" + fmt(r[2]) + "</b></button>"; }).join("");
+  if (!ended) html += '<div class="trow static"><span>Weekends left</span><b>' + fmt(weekends(now, it.target)) + "</b></div>";
+  var tot = $("d-totals");
+  tot.innerHTML = html;
+  tot.querySelectorAll("button.trow").forEach(function(b){ b.onclick = function(){ setFmt(b.getAttribute("data-f")); window.scrollTo({ top: 0, behavior: "smooth" }); }; });
+}
+function weekends(a, b){                    // Saturdays remaining before the target
+  var d = new Date(a); d.setHours(0,0,0,0);
+  var diffToSat = (6 - d.getDay() + 7) % 7;
+  var firstSat = new Date(d.getFullYear(), d.getMonth(), d.getDate() + diffToSat).getTime();
+  if (firstSat > b) return 0;
+  return Math.floor((b - firstSat) / 604800000) + 1;
+}
+document.querySelectorAll("#d-mode button").forEach(function(b){
+  b.onclick = function(){ setFmt(b.getAttribute("data-mode")); };
+});
+$("d-chstart").onclick = function(){ editing = current; go("form"); setTimeout(function(){ $("f-sdate").scrollIntoView({ block: "center" }); }, 50); };
+$("d-alert").onchange = function(){ var it = byId(current); it.alert = this.checked; save(); buildDetail(); toast(it.alert ? "Alert on" : "Alert off"); };
+$("d-awake").onchange = function(){ var it = byId(current); it.awake = this.checked; state.x.awakeDefault = it.awake; save(); buildDetail(); toast(it.awake ? "Counting awake time only" : "Counting all hours"); };
+$("d-screen").onchange = function(){ if (A && A.keepScreenOn) A.keepScreenOn(this.checked); };
+$("d-edit").onclick = function(){ editing = current; go("form"); };
+$("d-dup").onclick = function(){
+  var it = byId(current), copy = JSON.parse(JSON.stringify(it));
+  copy.id = uid(); copy.name = it.name + " (copy)"; copy.created = Date.now();
+  state.items.push(copy); save(); current = copy.id; buildDetail(); toast("Duplicated");
+};
+$("d-del").onclick = function(){
+  var it = byId(current);
+  var ok = A && A.confirm ? A.confirm("Delete \"" + it.name + "\"?") : window.confirm("Delete \"" + it.name + "\"?");
+  if (!ok) return;
+  state.items = state.items.filter(function(i){ return i.id !== current; });
+  save(); back(); toast("Deleted");
+};
+
+/* ---------- form ---------- */
+function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
+function toInputs(t, dId, tId){
+  var d = new Date(t);
+  var y = d.getFullYear(), ys = y < 1000 ? ("000" + y).slice(-4) : String(y);
+  $(dId || "f-date").value = ys + "-" + pad(d.getMonth() + 1) + "-" + pad(d.getDate());
+  $(tId || "f-time").value = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+  if (!dId) $("f-sec").value = pad(d.getSeconds());       // iPhone time pickers have no seconds
+}
+function fromInputs(dId, tId){
+  var dv = $(dId || "f-date").value, tv = $(tId || "f-time").value || "00:00:00";
+  var dm = /^(\d{4,})-(\d{2})-(\d{2})$/.exec(dv); if (!dm) return null;
+  var tm = /^(\d{1,2}):(\d{2})(?::(\d{2}))?/.exec(tv); if (!tm) return null;
+  var sec = +(tm[3] || 0);
+  if (!dId && document.documentElement.classList.contains("ios")) sec = Math.max(0, Math.min(59, parseInt($("f-sec").value, 10) || 0));
+  var d = new Date(2000, 0, 1, +tm[1], +tm[2], sec);
+  d.setFullYear(+dm[1], +dm[2] - 1, +dm[3]);
+  return d.getTime();
+}
+function buildForm(){
+  var it = editing ? byId(editing) : null;
+  $("f-title").textContent = it ? "Edit countdown" : "New countdown";
+  $("f-name").value = it ? it.name : "";
+  if (it) toInputs(it.target);
+  else { var d = new Date(Date.now() + 864e5); d.setHours(12, 0, 0, 0); toInputs(d.getTime()); }
+  toInputs(it ? startOf(it) : Date.now(), "f-sdate", "f-stime");
+  startTouched = false;
+  $("f-alert").checked = it ? !!it.alert : true;
+  $("f-awake").checked = it ? !!it.awake : !!state.x.awakeDefault;
+  $("f-awake-sub").textContent = "Hours, Mins and Secs skip your sleep (" + sleepRange() + "). Days, weeks and years count every hour. Change sleep hours in Progress → Sleep.";
+  $("f-early").value = String(it && it.early || 0);
+  formColor = it ? it.color : COLORS[state.items.length % COLORS.length];
+  $("f-colors").innerHTML = COLORS.map(function(c){ return '<button class="swatch' + (c === formColor ? " on" : "") + '" style="--c:' + c + '" data-c="' + c + '" aria-label="color"></button>'; }).join("");
+  $("f-colors").querySelectorAll(".swatch").forEach(function(b){
+    b.onclick = function(){ formColor = b.getAttribute("data-c"); $("f-colors").querySelectorAll(".swatch").forEach(function(x){ x.classList.toggle("on", x === b); }); };
+  });
+  $("f-err").textContent = "";
+  updatePreview();
+}
+var startTouched = false;
+function formStart(){                      // new countdown with untouched start = the moment you save
+  return (!editing && !startTouched) ? Date.now() : fromInputs("f-sdate", "f-stime");
+}
+function updatePreview(){
+  var t = fromInputs(), el = $("f-preview");
+  if (t === null){ el.innerHTML = "Pick a date and time."; return; }
+  var now = Date.now(), left = t - now, st = formStart();
+  if (left <= 0){ el.innerHTML = "<span style='color:var(--danger)'>That end time is in the past.</span>"; return; }
+  var aw = $("f-awake").checked, awLeft = aw ? awakeBetween(now, t) : left;
+  var html = "Ends <b>" + esc(longDate(t)) + "</b><br>That's <b class='num'>" + compact(left) + "</b> from now" + (aw ? ", or <b class='num'>" + awakeHm(awLeft) + "</b> of awake time." : ".");
+  if (st === null) html += "<br><span style='color:var(--danger)'>Pick a valid start date.</span>";
+  else if (st >= t) html += "<br><span style='color:var(--danger)'>Start must be before the end.</span>";
+  else {
+    var p = aw ? (awakeBetween(st, t) ? awakeBetween(st, now) / awakeBetween(st, t) : 1) : (now - st) / (t - st);
+    p = Math.max(0, Math.min(1, p));
+    html += "<br>Progress today: <b class='num'>" + (p * 100).toFixed(2) + "%</b>" + (st > now ? " (starts later)" : " of " + (aw ? spanText(st, st + awakeBetween(st, t)) + " awake" : spanText(st, t)));
+  }
+  el.innerHTML = html;
+}
+["f-date","f-time","f-sdate","f-stime"].forEach(function(id){
+  var h = function(){ if (id.indexOf("f-s") === 0) startTouched = true; updatePreview(); };
+  $(id).addEventListener("input", h); $(id).addEventListener("change", h);
+});
+$("f-sec").addEventListener("input", updatePreview);
+$("f-awake").addEventListener("change", updatePreview);
+$("f-squick").querySelectorAll(".chip").forEach(function(b){
+  b.onclick = function(){
+    var q = b.getAttribute("data-s"), n = new Date(), t;
+    if (q === "now") t = n.getTime();
+    else if (q === "today") t = new Date(n.getFullYear(), n.getMonth(), n.getDate()).getTime();
+    else if (q === "month") t = new Date(n.getFullYear(), n.getMonth(), 1).getTime();
+    else t = new Date(n.getFullYear(), 0, 1).getTime();
+    toInputs(t, "f-sdate", "f-stime"); startTouched = q !== "now" || !!editing; updatePreview();
+  };
+});
+$("f-quick").querySelectorAll(".chip").forEach(function(b){
+  b.onclick = function(){
+    var q = b.getAttribute("data-q"), base = new Date(), t;
+    if (q === "ny"){ t = new Date(base.getFullYear() + 1, 0, 1, 0, 0, 0).getTime(); if (!$("f-name").value) $("f-name").value = "New Year " + (base.getFullYear() + 1); }
+    else if (q === "1M") t = addMonths(base, 1).getTime();
+    else if (q === "1y") t = addMonths(base, 12).getTime();
+    else t = base.getTime() + { "10m":6e5, "1h":36e5, "1d":864e5, "1w":6048e5 }[q];
+    toInputs(t); updatePreview();
+  };
+});
+$("f-save").onclick = function(){
+  var name = $("f-name").value.trim() || "Countdown";
+  var t = fromInputs();
+  if (t === null || isNaN(t)){ $("f-err").textContent = "Please enter a valid date and time."; return; }
+  if (t <= Date.now()){ $("f-err").textContent = "Pick an end date and time in the future."; return; }
+  var st = formStart();
+  if (st === null || isNaN(st)){ $("f-err").textContent = "Please enter a valid start date and time."; return; }
+  if (st >= t){ $("f-err").textContent = "The start must be before the end."; return; }
+  var data = { name: name, target: t, start: st, color: formColor, alert: $("f-alert").checked, early: +$("f-early").value, awake: $("f-awake").checked };
+  state.x.awakeDefault = data.awake;
+  if (editing){
+    var it = byId(editing); for (var k in data) it[k] = data[k];
+    delete fired[it.id];
+    current = it.id;
+  } else {
+    data.id = uid(); data.created = Date.now(); data.fmt = state.mode || "cal";
+    state.items.push(data); current = data.id;
+  }
+  save();
+  var wasEdit = !!editing; editing = null;
+  nav.pop();                              // leave the form
+  if (!wasEdit) nav.push("detail");
+  show(nav[nav.length - 1]); render();
+  toast(wasEdit ? "Saved" : "Countdown started");
+};
+$("fab").onclick = function(){ editing = null; go("form"); };
+
+/* ---------- alarm (while app is open) ---------- */
+var audioCtx = null, beepTimer = null;
+function beep(){
+  try {
+    audioCtx = audioCtx || new (window.AudioContext || window.webkitAudioContext)();
+    [0, 0.25, 0.5].forEach(function(off){
+      var o = audioCtx.createOscillator(), g = audioCtx.createGain();
+      o.type = "sine"; o.frequency.value = 880;
+      g.gain.setValueAtTime(0.0001, audioCtx.currentTime + off);
+      g.gain.exponentialRampToValueAtTime(0.4, audioCtx.currentTime + off + 0.02);
+      g.gain.exponentialRampToValueAtTime(0.0001, audioCtx.currentTime + off + 0.2);
+      o.connect(g); g.connect(audioCtx.destination); o.start(audioCtx.currentTime + off); o.stop(audioCtx.currentTime + off + 0.22);
+    });
+  } catch(e){}
+}
+function ring(it){
+  if (A && A.dismissNotification) A.dismissNotification(it.id);
+  ringMsg("Time's up!", it.name + " has reached zero.", it.color);
+}
+var alarmAction = null;
+function ringMsg(title, text, color, actionLabel, actionFn, beeps){
+  $("alarm").style.setProperty("--c", color || "#7c9cff");
+  $("alarm-title").textContent = title;
+  $("alarm-name").textContent = text;
+  alarmAction = actionFn || null;
+  $("alarm-act").style.display = actionFn ? "" : "none";
+  $("alarm-act").textContent = actionLabel || "";
+  $("alarm").classList.add("show");
+  if (A && A.vibrate) A.vibrate(); else if (navigator.vibrate) navigator.vibrate([400,200,400,200,400]);
+  var max = beeps == null ? 8 : beeps;
+  beep(); var n = 0;
+  clearInterval(beepTimer);
+  beepTimer = setInterval(function(){ if (++n > max) clearInterval(beepTimer); else beep(); }, 1500);
+}
+function dismissAlarm(){ $("alarm").classList.remove("show"); clearInterval(beepTimer); if (A && A.stopVibrate) A.stopVibrate(); }
+$("alarm-ok").onclick = dismissAlarm;
+$("alarm-act").onclick = function(){ var f = alarmAction; dismissAlarm(); if (f) f(); };
+
+/* ---------- toast / loop ---------- */
+var toastT;
+function toast(msg){ var t = $("toast"); t.textContent = msg; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(function(){ t.classList.remove("show"); }, 1600); }
+function render(){
+  var s = nav[nav.length - 1];
+  if (s === "list") buildList(); else if (s === "detail") buildDetail(); else if (s === "form") buildForm();
+  else if (renderers[s]) renderers[s]();
+}
+function loop(){
+  var now = Date.now(), resort = false;
+  state.items.forEach(function(it){
+    if (it.target <= now && !fired[it.id]){
+      fired[it.id] = true; resort = true;
+      if (it.alert && now - it.target < 60000) ring(it);
+    }
+  });
+  var s = nav[nav.length - 1];
+  if (s === "list"){ if (resort) buildList(); else tickList(); }
+  else if (s === "detail") tickDetail();
+  else if (s === "form" && ["f-date","f-time","f-sec","f-sdate","f-stime"].indexOf(document.activeElement && document.activeElement.id) < 0){
+    if (!editing && !startTouched) toInputs(now, "f-sdate", "f-stime");   // start follows "now" until you change it
+    updatePreview();
+  }
+  tickers.forEach(function(f){ f(now, s); });
+}
+// align ticks to the start of each second so the seconds change crisply
+function schedule(){ setTimeout(function(){ loop(); schedule(); }, 1000 - (Date.now() % 1000) + 5); }
+
+window.onAppResume = function(){ if (nav[nav.length - 1] !== "form"){ load(); render(); } };   // called by Android when app returns to foreground
+window.openTab = function(name){ if (TABS.indexOf(name) >= 0) setTab(name); };
+window.App = { state: state, save: save, go: go, back: back, setTab: setTab, render: render, ringMsg: ringMsg, toast: toast,
+  pad: pad, fmt: fmt, esc: esc, calDiff: calDiff, spanText: spanText, native: A, nav: function(){ return nav; },
+  renderers: renderers, tickers: tickers, alarmBuilders: alarmBuilders, alarmOpen: function(){ return $("alarm").classList.contains("show"); } };
+window.openCountdown = function(id){ if (byId(id)){ current = id; nav = ["list", "detail"]; show("detail"); render(); } };
+
+load();
+(window.AppTools || []).forEach(function(init){ init(window.App); });
+setTab("list"); schedule();
+})();
+</script>
+</body>
+</html>
