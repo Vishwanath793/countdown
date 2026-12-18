@@ -34,7 +34,9 @@ public class WidgetConfigActivity extends Activity {
 
     private int widgetId;
     private CountdownWidget.Cfg cfg;
+    private JSONObject data;
     private JSONArray items;
+    private View dashOpts;
     private FrameLayout previewHost;
     private float dp;
 
@@ -50,7 +52,8 @@ public class WidgetConfigActivity extends Activity {
         if (widgetId == AppWidgetManager.INVALID_APPWIDGET_ID) { finish(); return; }
         boolean existing = CountdownWidget.hasCfg(this, widgetId);
         cfg = CountdownWidget.load(this, widgetId);
-        items = CountdownWidget.loadItems(this);
+        data = CountdownWidget.loadData(this);
+        items = CountdownWidget.items(data);
         dp = getResources().getDisplayMetrics().density;
         getWindow().setStatusBarColor(BG);
         getWindow().setNavigationBarColor(BG);
@@ -71,7 +74,7 @@ public class WidgetConfigActivity extends Activity {
         wall.setBackground(wp);
         wall.setPadding(px(28), px(22), px(28), px(22));
         previewHost = new FrameLayout(this);
-        wall.addView(previewHost, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(128)));
+        wall.addView(previewHost, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, px(previewH())));
         LinearLayout.LayoutParams wl = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
         wl.setMargins(px(20), 0, px(20), px(6));
         root.addView(wall, wl);
@@ -86,6 +89,38 @@ public class WidgetConfigActivity extends Activity {
         // ---- countdown ----
         body.addView(label("Countdown"));
         body.addView(countdownList());
+
+        // ---- layout & dashboard sections ----
+        body.addView(label("Layout"));
+        body.addView(seg(new String[]{"Dashboard", "Simple"}, new String[]{"dash", "simple"}, cfg.layout, new Pick() {
+            public void on(String v) { cfg.layout = v; }
+        }));
+        LinearLayout dash = new LinearLayout(this);
+        dash.setOrientation(LinearLayout.VERTICAL);
+        dash.addView(hint("Dashboard fills the space under the countdown with more info. Make the widget bigger to see more rows."));
+        dash.addView(label("Dashboard shows"));
+        dash.addView(toggle("Today line", cfg.secToday, new Pick() {
+            public void on(String v) { cfg.secToday = "1".equals(v); }
+        }));
+        dash.addView(chips(new String[]{"Focus", "Day %", "Year %", "Bedtime"},
+                new boolean[]{cfg.chipFocus, cfg.chipDay, cfg.chipYear, cfg.chipSleep}, new Pick() {
+                    public void on(String v) {
+                        int i = v.charAt(0) - '0';
+                        boolean on = v.charAt(1) == '1';
+                        if (i == 0) cfg.chipFocus = on;
+                        else if (i == 1) cfg.chipDay = on;
+                        else if (i == 2) cfg.chipYear = on;
+                        else cfg.chipSleep = on;
+                    }
+                }));
+        dash.addView(toggle("Up next countdowns", cfg.secUp, new Pick() {
+            public void on(String v) { cfg.secUp = "1".equals(v); }
+        }));
+        dash.addView(toggle("Tasks: overdue, today, My Day, starred", cfg.secTasks, new Pick() {
+            public void on(String v) { cfg.secTasks = "1".equals(v); }
+        }));
+        dashOpts = dash;
+        body.addView(dash);
 
         // ---- style ----
         body.addView(label("Style"));
@@ -123,7 +158,7 @@ public class WidgetConfigActivity extends Activity {
         }));
 
         // ---- what to show ----
-        body.addView(label("Show"));
+        body.addView(label("Countdown shows"));
         body.addView(toggle("Countdown name", cfg.showName, new Pick() {
             public void on(String v) { cfg.showName = "1".equals(v); }
         }));
@@ -165,12 +200,24 @@ public class WidgetConfigActivity extends Activity {
         finish();
     }
 
+    /** Preview height in dp: a short card for Simple, a taller one for Dashboard. */
+    private int previewH() {
+        return "dash".equals(cfg.layout) ? 250 : 128;
+    }
+
     /** Re-render the real widget views into the preview box. */
     private void refresh() {
+        int h = previewH();
+        if (previewHost.getLayoutParams() != null && previewHost.getLayoutParams().height != px(h)) {
+            previewHost.getLayoutParams().height = px(h);
+            previewHost.requestLayout();
+        }
+        if (dashOpts != null) dashOpts.setVisibility("dash".equals(cfg.layout) ? View.VISIBLE : View.GONE);
         previewHost.removeAllViews();
         try {
-            View w = CountdownWidget.build(this, widgetId, cfg, items, System.currentTimeMillis()).views.apply(this, previewHost);
-            previewHost.addView(w, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+            int w = Math.round(getResources().getDisplayMetrics().widthPixels / dp) - 96;
+            View wv = CountdownWidget.build(this, widgetId, cfg, data, System.currentTimeMillis(), w, h).views.apply(this, previewHost);
+            previewHost.addView(wv, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         } catch (Exception ignored) {
         }
         View shield = new View(this);   // swallow taps so the preview doesn't launch anything
@@ -361,6 +408,41 @@ public class WidgetConfigActivity extends Activity {
         }
         paintSeg(row, current);
         return row;
+    }
+
+    /** A row of on/off chips; p gets "<index><1|0>". */
+    private View chips(String[] labels, final boolean[] on, final Pick p) {
+        LinearLayout row = new LinearLayout(this);
+        row.setOrientation(LinearLayout.HORIZONTAL);
+        row.setPadding(0, px(2), 0, px(8));
+        for (int n = 0; n < labels.length; n++) {
+            final int i = n;
+            final TextView c = text(labels[n], 13, MUTED);
+            c.setGravity(Gravity.CENTER);
+            c.setSingleLine(true);
+            c.setPadding(px(4), px(8), px(4), px(8));
+            LinearLayout.LayoutParams l = new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1);
+            if (n > 0) l.leftMargin = px(8);
+            row.addView(c, l);
+            paintChip(c, on[i]);
+            c.setOnClickListener(new View.OnClickListener() {
+                public void onClick(View view) {
+                    on[i] = !on[i];
+                    paintChip(c, on[i]);
+                    p.on(i + (on[i] ? "1" : "0"));
+                    refresh();
+                }
+            });
+        }
+        return row;
+    }
+
+    private void paintChip(TextView c, boolean on) {
+        GradientDrawable d = round(on ? SURFACE2 : BG, 18);
+        d.setStroke(px(1), on ? ACCENT : SURFACE2);
+        c.setBackground(d);
+        c.setTextColor(on ? ACCENT : MUTED);
+        c.setTypeface(on ? Typeface.DEFAULT_BOLD : Typeface.DEFAULT);
     }
 
     private void paintSeg(LinearLayout row, String selected) {

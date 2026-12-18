@@ -13,6 +13,12 @@ Open it on your phone and allow installing from that source if asked. Needs Andr
 Long-press the home screen → Widgets → **Countdown**. When you add it you can choose:
 
 - **Countdown**: a specific one, or "Next upcoming" to follow whichever is next
+- **Layout**: *Dashboard* (default) shows, under the countdown:
+  - a **today line**: focus time vs. your daily goal (or the running session), how much of the day and year has passed, time until bedtime / wake-up
+  - **Up next**: your next countdowns with time left
+  - **Tasks**: overdue (in red), due today with reminder times, My Day, starred, due this week
+
+  It fits as many rows as the widget's size allows (resize it to see more), and gives overdue / due-today tasks room first. Each part opens its own screen in the app. *Simple* shows just the countdown.
 - **Style**: Days · D·H·M · Live (ticking seconds) · Percent
 - **Background**: Dark, Black, Light or the countdown's color, with adjustable opacity
 - **Color**, **corners**, **text size**
